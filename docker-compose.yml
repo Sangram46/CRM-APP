@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: crm-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - crm-network
+    restart: unless-stopped
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: crm-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - MONGODB_URI=mongodb://mongodb:27017/crm_app
+      - JWT_ACCESS_SECRET=crm_access_secret_change_in_production
+      - JWT_REFRESH_SECRET=crm_refresh_secret_change_in_production
+      - JWT_ACCESS_EXPIRY=15m
+      - JWT_REFRESH_EXPIRY=7d
+      - CLIENT_URL=http://localhost:5173
+      - LOGIN_RATE_LIMIT_MAX=3
+      - LOGIN_RATE_LIMIT_WINDOW_MS=600000
+    depends_on:
+      - mongodb
+    networks:
+      - crm-network
+    restart: unless-stopped
+
+  # Frontend (Development)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: crm-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - crm-network
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+
+networks:
+  crm-network:
+    driver: bridge
